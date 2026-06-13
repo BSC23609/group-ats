@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Candidates — Group ATS{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" x-data="candidates()" x-init="init()">
+
+  <div class="flex items-end justify-between flex-wrap gap-3 mb-6">
+    <div>
+      <div class="text-xs font-bold uppercase tracking-widest text-brand">Talent Pipeline</div>
+      <h1 class="display text-3xl text-ink mt-1">Candidates</h1>
+    </div>
+    <div class="flex items-center gap-2">
+      <button @click="importModal=true" class="text-sm font-semibold px-4 py-2 rounded-lg border border-steel-300 hover:bg-steel-50">Import CSV</button>
+      <button @click="openAdd()" class="text-sm font-semibold px-4 py-2 rounded-lg bg-brand text-white hover:bg-brand-dark shadow">+ Add Candidate</button>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-white rounded-xl border border-steel-200 shadow-sm p-4 mb-5 flex flex-wrap items-end gap-3">
+    <div class="flex-1 min-w-[200px]">
+      <label class="text-[11px] font-semibold uppercase text-steel-500">Search</label>
+      <input x-model.debounce.300ms="q" @input="load()" placeholder="Name, email, phone, position…"
+             class="w-full mt-1 rounded-lg border-steel-300 text-sm focus:border-brand focus:ring-brand">
+    </div>
+    <div x-show="isAdmin">
+      <label class="text-[11px] font-semibold uppercase text-steel-500">Company</label>
+      <select x-model="company" @change="load()" class="mt-1 rounded-lg border-steel-300 text-sm focus:border-brand focus:ring-brand">
+        <option value="">All</option>
+        <template x-for="c in companies" :key="c.code"><option :value="c.code" x-text="c.code"></option></template>
+      </select>
+    </div>
+    <div>
+      <label class="text-[11px] font-semibold uppercase text-steel-500">Stage</label>
+      <select x-model="stage" @change="load()" class="mt-1 rounded-lg border-steel-300 text-sm focus:border-brand focus:ring-brand">
+        <option value="">All stages</option>
+        {% for s in pipeline %}<option value="{{ s.key }}">{{ s.label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="text-[11px] font-semibold uppercase text-steel-500">Source</label>
+      <select x-model="source" @change="load()" class="mt-1 rounded-lg border-steel-300 text-sm focus:border-brand focus:ring-brand">
+        <option value="">All sources</option>
+        {% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="text-sm text-steel-500 ml-auto"><span class="font-bold mono" x-text="data.total||0"></span> results</div>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-steel-200 shadow-sm overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-steel-50 border-b border-steel-200">
+        <tr class="text-left text-[11px] font-bold uppercase tracking-wider text-steel-500">
+          <th class="px-4 py-3">Candidate</th>
+          <th class="px-4 py-3">Position</th>
+          <th class="px-4 py-3" x-show="isAdmin">Co.</th>
+          <th class="px-4 py-3">Source</th>
+          <th class="px-4 py-3">Stage</th>
+          <th class="px-4 py-3 text-right">Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        <template x-for="c in (data.items||[])" :key="c.id">
+          <tr class="border-b border-steel-100 hover:bg-brand-light/40 cursor-pointer" @click="window.location='/candidates/'+c.id">
+            <td class="px-4 py-3">
+              <div class="font-semibold text-ink" x-text="c.name"></div>
+              <div class="text-[11px] text-steel-500" x-text="(c.email||'')+(c.phone?' · '+c.phone:'')"></div>
+            </td>
+            <td class="px-4 py-3 text-steel-700" x-text="c.position"></td>
+            <td class="px-4 py-3 mono text-xs" x-show="isAdmin" x-text="c.company"></td>
+            <td class="px-4 py-3"><span class="text-xs px-2 py-0.5 rounded bg-steel-100 text-steel-700" x-text="c.source"></span></td>
+            <td class="px-4 py-3">
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full"
+                    :class="({active:'bg-brand-light text-brand-dark',won:'bg-emerald-100 text-emerald-700',lost:'bg-steel-100 text-steel-500'})[c.stage_type]"
+                    x-text="c.stage_label"></span>
+            </td>
+            <td class="px-4 py-3 text-right text-[11px] text-steel-400 mono" x-text="fmt(c.updated_at)"></td>
+          </tr>
+        </template>
+        <tr x-show="(data.items||[]).length===0">
+          <td colspan="6" class="px-4 py-12 text-center text-steel-400 text-sm">No candidates match these filters.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Add modal -->
+  <div x-show="addModal" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4" @click.self="addModal=false">
+    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="p-5 border-b border-steel-200 flex items-center justify-between">
+        <h3 class="display font-bold text-xl">Add candidate</h3>
+        <button @click="addModal=false" class="text-steel-400 hover:text-ink text-2xl leading-none">&times;</button>
+      </div>
+      <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div x-show="isAdmin">
+          <label class="text-xs font-semibold uppercase text-steel-500">Company *</label>
+          <select x-model="form.company_code" class="w-full mt-1 rounded-lg border-steel-300 text-sm">
+            <template x-for="c in companies" :key="c.code"><option :value="c.code" x-text="c.name"></option></template>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-semibold uppercase text-steel-500">Source</label>
+          <select x-model="form.source" class="w-full mt-1 rounded-lg border-steel-300 text-sm">
+            {% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        {% for f in form_fields %}
+        <div class="{{ 'sm:col-span-2' if f.type == 'textarea' else '' }}">
+          <label class="text-xs font-semibold uppercase text-steel-500">{{ f.label }}{% if f.required %} *{% endif %}</label>
+          {% if f.type == 'textarea' %}
+          <textarea x-model="form.fd['{{ f.key }}']" rows="2" class="w-full mt-1 rounded-lg border-steel-300 text-sm"></textarea>
+          {% else %}
+          <input type="{{ f.type }}" x-model="form.fd['{{ f.key }}']" class="w-full mt-1 rounded-lg border-steel-300 text-sm">
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="p-5 border-t border-steel-200 flex justify-end gap-2">
+        <button @click="addModal=false" class="text-sm px-4 py-2 rounded-lg border border-steel-300 hover:bg-steel-50">Cancel</button>
+        <button @click="submitAdd()" :disabled="saving" class="text-sm font-semibold px-4 py-2 rounded-lg bg-brand text-white hover:bg-brand-dark disabled:opacity-50">
+          <span x-show="!saving">Save candidate</span><span x-show="saving">Saving…</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import modal -->
+  <div x-show="importModal" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4" @click.self="importModal=false">
+    <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full">
+      <div class="p-5 border-b border-steel-200"><h3 class="display font-bold text-xl">Bulk import (CSV)</h3>
+        <p class="text-xs text-steel-500 mt-1">Column headers should match field labels (e.g. Full Name, Email, Position). A <code>source</code> column is optional.</p></div>
+      <div class="p-5 space-y-4">
+        <div x-show="isAdmin">
+          <label class="text-xs font-semibold uppercase text-steel-500">Company</label>
+          <select x-model="imp.company_code" class="w-full mt-1 rounded-lg border-steel-300 text-sm">
+            <template x-for="c in companies" :key="c.code"><option :value="c.code" x-text="c.name"></option></template>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-semibold uppercase text-steel-500">Default source</label>
+          <select x-model="imp.source" class="w-full mt-1 rounded-lg border-steel-300 text-sm">
+            {% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-semibold uppercase text-steel-500">CSV file</label>
+          <input type="file" accept=".csv" @change="imp.file=$event.target.files[0]" class="w-full mt-1 text-sm">
+        </div>
+      </div>
+      <div class="p-5 border-t border-steel-200 flex justify-end gap-2">
+        <button @click="importModal=false" class="text-sm px-4 py-2 rounded-lg border border-steel-300 hover:bg-steel-50">Cancel</button>
+        <button @click="doImport()" :disabled="importing" class="text-sm font-semibold px-4 py-2 rounded-lg bg-brand text-white hover:bg-brand-dark disabled:opacity-50">
+          <span x-show="!importing">Import</span><span x-show="importing">Importing…</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% block scripts %}
+<script>
+function candidates(){
+  return {
+    data:{}, q:'', company:'', stage:'', source:'', isAdmin:false, companies:[],
+    addModal:false, importModal:false, saving:false, importing:false,
+    form:{company_code:'', source:'Walk-in', fd:{}},
+    imp:{company_code:'', source:'Naukri', file:null},
+    async init(){
+      const me = await api('/api/me');
+      this.isAdmin = me.role==='super_admin';
+      this.companies = me.companies;
+      this.form.company_code = me.companies[0]?.code || '';
+      this.imp.company_code = me.companies[0]?.code || '';
+      await this.load();
+    },
+    fmt(iso){ if(!iso)return''; return new Date(iso).toLocaleDateString('en-IN',{day:'numeric',month:'short'}); },
+    async load(){
+      const p = new URLSearchParams({q:this.q,company:this.company,stage:this.stage,source:this.source});
+      this.data = await api('/api/candidates?'+p.toString());
+    },
+    openAdd(){ this.form.fd={}; this.addModal=true; },
+    async submitAdd(){
+      this.saving=true;
+      try{ const r=await api('/api/candidates',{method:'POST',body:JSON.stringify(
+              {company_code:this.form.company_code,source:this.form.source,form_data:this.form.fd})});
+           toast('Candidate added','success'); this.addModal=false; this.load();
+      }catch(e){ toast(e.message,'error'); } finally{ this.saving=false; }
+    },
+    async doImport(){
+      if(!this.imp.file){ toast('Choose a CSV file','error'); return; }
+      this.importing=true;
+      try{
+        const fd=new FormData();
+        fd.append('company_code',this.imp.company_code);
+        fd.append('source',this.imp.source);
+        fd.append('file',this.imp.file);
+        const res=await fetch('/api/import',{method:'POST',body:fd});
+        const d=await res.json(); if(!res.ok)throw new Error(d.detail||'Import failed');
+        toast(`Imported ${d.created} candidates`,'success'); this.importModal=false; this.load();
+      }catch(e){ toast(e.message,'error'); } finally{ this.importing=false; }
+    },
+  };
+}
+</script>
+{% endblock %}
+{% endblock %}

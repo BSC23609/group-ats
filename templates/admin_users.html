@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Users — Group ATS{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8" x-data="users()" x-init="init()">
+
+  <div class="flex items-end justify-between flex-wrap gap-3 mb-6">
+    <div>
+      <div class="text-xs font-bold uppercase tracking-widest text-brand">Administration</div>
+      <h1 class="display text-3xl text-ink mt-1">HR Users & Access</h1>
+      <p class="text-steel-500 text-sm mt-1">HR users only see candidates for their own company. Super admins see everything.</p>
+    </div>
+    <button @click="openNew()" class="text-sm font-semibold px-4 py-2 rounded-lg bg-brand text-white hover:bg-brand-dark shadow">+ Add user</button>
+  </div>
+
+  <div class="bg-white rounded-xl border border-steel-200 shadow-sm overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-steel-50 border-b border-steel-200 text-left text-[11px] font-bold uppercase tracking-wider text-steel-500">
+        <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Company</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Actions</th></tr>
+      </thead>
+      <tbody>
+        <template x-for="u in list" :key="u.id">
+          <tr class="border-b border-steel-100">
+            <td class="px-4 py-3"><div class="font-semibold text-ink" x-text="u.name"></div><div class="text-[11px] text-steel-500" x-text="u.email"></div></td>
+            <td class="px-4 py-3"><span class="text-xs px-2 py-0.5 rounded"
+                :class="u.role==='super_admin'?'bg-brand-light text-brand-dark':'bg-steel-100 text-steel-700'"
+                x-text="u.role==='super_admin'?'Super Admin':'HR'"></span></td>
+            <td class="px-4 py-3 text-steel-700" x-text="u.company_name"></td>
+            <td class="px-4 py-3"><span class="text-xs font-semibold" :class="u.is_active?'text-emerald-600':'text-steel-400'" x-text="u.is_active?'Active':'Disabled'"></span></td>
+            <td class="px-4 py-3 text-right space-x-2">
+              <button @click="openEdit(u)" class="text-xs font-semibold text-brand hover:underline">Edit</button>
+              <button @click="toggle(u)" class="text-xs font-semibold text-steel-500 hover:underline" x-text="u.is_active?'Disable':'Enable'"></button>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- modal -->
+  <div x-show="modal" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4" @click.self="modal=false">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full">
+      <div class="p-5 border-b border-steel-200"><h3 class="display font-bold text-xl" x-text="editing?'Edit user':'Add user'"></h3></div>
+      <div class="p-5 space-y-4">
+        <div><label class="text-xs font-semibold uppercase text-steel-500">Name *</label>
+          <input x-model="form.name" class="w-full mt-1 rounded-lg border-steel-300 text-sm"></div>
+        <div><label class="text-xs font-semibold uppercase text-steel-500">Email *</label>
+          <input type="email" x-model="form.email" :disabled="editing" class="w-full mt-1 rounded-lg border-steel-300 text-sm disabled:bg-steel-100"></div>
+        <div><label class="text-xs font-semibold uppercase text-steel-500">Role *</label>
+          <select x-model="form.role" class="w-full mt-1 rounded-lg border-steel-300 text-sm">
+            <option value="hr">HR (single company)</option><option value="super_admin">Super Admin (all companies)</option></select></div>
+        <div x-show="form.role!=='super_admin'"><label class="text-xs font-semibold uppercase text-steel-500">Company *</label>
+          <select x-model="form.company_code" class="w-full mt-1 rounded-lg border-steel-300 text-sm">
+            {% for c in companies %}<option value="{{ c.code }}">{{ c.name }}</option>{% endfor %}</select></div>
+        <div><label class="text-xs font-semibold uppercase text-steel-500" x-text="editing?'New password (leave blank to keep)':'Password *'"></label>
+          <input type="text" x-model="form.password" class="w-full mt-1 rounded-lg border-steel-300 text-sm" placeholder="••••••••"></div>
+      </div>
+      <div class="p-5 border-t border-steel-200 flex justify-end gap-2">
+        <button @click="modal=false" class="text-sm px-4 py-2 rounded-lg border border-steel-300 hover:bg-steel-50">Cancel</button>
+        <button @click="save()" :disabled="busy" class="text-sm font-semibold px-4 py-2 rounded-lg bg-brand text-white hover:bg-brand-dark disabled:opacity-50">
+          <span x-show="!busy">Save</span><span x-show="busy">Saving…</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% block scripts %}
+<script>
+function users(){
+  return {
+    list:[], modal:false, editing:null, busy:false,
+    form:{name:'',email:'',role:'hr',company_code:'{{ companies[0].code }}',password:''},
+    async init(){ await this.load(); },
+    async load(){ this.list = await api('/api/users'); },
+    openNew(){ this.editing=null; this.form={name:'',email:'',role:'hr',company_code:'{{ companies[0].code }}',password:''}; this.modal=true; },
+    openEdit(u){ this.editing=u.id; this.form={name:u.name,email:u.email,role:u.role,company_code:u.company_code||'{{ companies[0].code }}',password:''}; this.modal=true; },
+    async save(){
+      if(!this.form.name){ toast('Name required','error'); return; }
+      if(!this.editing && !this.form.password){ toast('Password required','error'); return; }
+      this.busy=true;
+      try{
+        if(this.editing){
+          await api('/api/users/'+this.editing,{method:'PATCH',body:JSON.stringify({
+            name:this.form.name, role:this.form.role, company_code:this.form.company_code,
+            password:this.form.password||null })});
+        }else{
+          await api('/api/users',{method:'POST',body:JSON.stringify(this.form)});
+        }
+        toast('Saved','success'); this.modal=false; this.load();
+      }catch(e){ toast(e.message,'error'); } finally{ this.busy=false; }
+    },
+    async toggle(u){
+      try{ await api('/api/users/'+u.id,{method:'PATCH',body:JSON.stringify({is_active:!u.is_active})});
+           this.load(); }catch(e){ toast(e.message,'error'); }
+    },
+  };
+}
+</script>
+{% endblock %}
+{% endblock %}

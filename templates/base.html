@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Group ATS{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink:   '#0f172a',
+            brand: { DEFAULT: '#1273b8', dark: '#0f5a91', light: '#e7f1f9' },
+            steel: { 50:'#f6f8fa',100:'#eef2f6',200:'#dde5ec',300:'#c3cfdb',400:'#94a6b8',500:'#64748b',600:'#475569',700:'#334155',800:'#1f2c3d',900:'#0f2740' },
+          },
+          fontFamily: { sans:['Inter','sans-serif'], mono:['JetBrains Mono','monospace'] },
+        }
+      }
+    }
+  </script>
+  <style>
+    [x-cloak]{display:none!important}
+    .display{font-weight:800;letter-spacing:-.02em}
+    .mono{font-family:'JetBrains Mono',monospace}
+    body{font-family:'Inter',sans-serif}
+    ::-webkit-scrollbar{height:8px;width:8px}::-webkit-scrollbar-thumb{background:#c3cfdb;border-radius:8px}
+  </style>
+</head>
+<body class="bg-steel-50 text-ink min-h-screen">
+
+{% if user %}
+<nav class="bg-steel-900 text-white sticky top-0 z-30">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <div class="flex items-center gap-8">
+        <a href="/" class="flex items-center gap-2">
+          <img src="/static/img/Group_Logo_With_BG.png" alt="Group" class="h-8 w-auto rounded bg-white/95 p-0.5"
+               onerror="this.style.display='none'">
+          <span class="display text-lg">Group ATS</span>
+        </a>
+        <div class="hidden md:flex items-center gap-1 text-sm">
+          {% set active = request.url.path %}
+          <a href="/" class="px-3 py-2 rounded-lg {{ 'bg-white/10 text-white' if active=='/' else 'text-steel-300 hover:text-white' }}">Dashboard</a>
+          <a href="/candidates" class="px-3 py-2 rounded-lg {{ 'bg-white/10 text-white' if active.startswith('/candidates') else 'text-steel-300 hover:text-white' }}">Candidates</a>
+          {% if user.role == 'super_admin' %}
+          <a href="/admin/users" class="px-3 py-2 rounded-lg {{ 'bg-white/10 text-white' if active.startswith('/admin') else 'text-steel-300 hover:text-white' }}">Users</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="text-right hidden sm:block">
+          <div class="text-sm font-semibold leading-tight">{{ user.name }}</div>
+          <div class="text-[11px] text-steel-400">
+            {{ 'Super Admin · All Companies' if user.role=='super_admin' else (user.company.name if user.company else '') }}
+          </div>
+        </div>
+        <a href="/logout" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-white/20 hover:bg-white/10">Logout</a>
+      </div>
+    </div>
+  </div>
+</nav>
+{% endif %}
+
+<main>{% block content %}{% endblock %}</main>
+
+<!-- toast -->
+<div id="toast-wrap" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
+<script>
+  function toast(msg, type='info') {
+    const wrap = document.getElementById('toast-wrap');
+    const el = document.createElement('div');
+    const colors = { success:'bg-emerald-600', error:'bg-red-600', info:'bg-steel-800' };
+    el.className = `${colors[type]||colors.info} text-white text-sm font-medium px-4 py-2.5 rounded-lg shadow-lg`;
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 3200);
+  }
+  async function api(url, opts={}) {
+    const res = await fetch(url, { headers:{'Content-Type':'application/json'}, ...opts });
+    let data = {};
+    try { data = await res.json(); } catch(e){}
+    if (!res.ok) throw new Error(data.detail || 'Request failed');
+    return data;
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

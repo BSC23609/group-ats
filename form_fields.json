@@ -1,0 +1,15 @@
+[
+  { "key": "full_name",        "label": "Full Name",                 "type": "text",     "required": true, "core": "name",     "group": "Personal" },
+  { "key": "phone",            "label": "Mobile Number",             "type": "tel",      "required": true, "core": "phone",    "group": "Personal" },
+  { "key": "email",            "label": "Email Address",             "type": "email",    "required": true, "core": "email",    "group": "Personal" },
+  { "key": "current_location", "label": "Current Location",          "type": "text",     "required": true,                     "group": "Personal" },
+  { "key": "position",         "label": "Position Applied For",      "type": "text",     "required": true, "core": "position", "group": "Role" },
+  { "key": "total_experience", "label": "Total Experience (years)",  "type": "number",   "required": true,                     "group": "Role" },
+  { "key": "current_company",  "label": "Current / Last Company",    "type": "text",                                           "group": "Role" },
+  { "key": "current_ctc",      "label": "Current CTC (LPA)",         "type": "number",                                         "group": "Role" },
+  { "key": "expected_ctc",     "label": "Expected CTC (LPA)",        "type": "number",                                         "group": "Role" },
+  { "key": "notice_period",    "label": "Notice Period (days)",      "type": "number",                                         "group": "Role" },
+  { "key": "qualification",    "label": "Highest Qualification",     "type": "text",     "required": true,                     "group": "Background" },
+  { "key": "skills",           "label": "Key Skills",                "type": "textarea",                                       "group": "Background" },
+  { "key": "remarks",          "label": "Anything else we should know?", "type": "textarea",                                   "group": "Background" }
+]

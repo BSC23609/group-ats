@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Sign in — Group ATS{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-steel-900 via-steel-800 to-brand-dark"
+     x-data="{email:'',password:'',loading:false,async login(){
+        if(!this.email||!this.password){toast('Enter email and password','error');return;}
+        this.loading=true;
+        try{ await api('/api/login',{method:'POST',body:JSON.stringify({email:this.email,password:this.password})});
+             window.location='/'; }
+        catch(e){ toast(e.message,'error'); this.loading=false; }
+     }}">
+  <div class="w-full max-w-md">
+    <div class="text-center mb-6">
+      <img src="/static/img/Group_Logo_With_BG.png" class="h-14 mx-auto rounded bg-white p-1 mb-3" onerror="this.style.display='none'">
+      <h1 class="display text-2xl text-white">Applicant Tracking System</h1>
+      <p class="text-steel-300 text-sm mt-1">Bharat Steel · Metfraa · Crayon</p>
+    </div>
+    <div class="bg-white rounded-2xl shadow-2xl p-7">
+      <label class="text-xs font-semibold uppercase tracking-wider text-steel-500 block mb-1.5">Email</label>
+      <input type="email" x-model="email" @keydown.enter="login()" autocomplete="username"
+             class="w-full rounded-lg border-steel-300 text-sm focus:border-brand focus:ring-brand mb-4" placeholder="you@company.in">
+      <label class="text-xs font-semibold uppercase tracking-wider text-steel-500 block mb-1.5">Password</label>
+      <input type="password" x-model="password" @keydown.enter="login()" autocomplete="current-password"
+             class="w-full rounded-lg border-steel-300 text-sm focus:border-brand focus:ring-brand mb-5" placeholder="••••••••">
+      <button @click="login()" :disabled="loading"
+              class="w-full bg-brand hover:bg-brand-dark text-white font-semibold py-2.5 rounded-lg shadow disabled:opacity-50">
+        <span x-show="!loading">Sign in</span><span x-show="loading">Signing in…</span>
+      </button>
+    </div>
+    <p class="text-center text-steel-400 text-xs mt-4">Access is company-scoped. Contact the group admin for credentials.</p>
+  </div>
+</div>
+{% endblock %}

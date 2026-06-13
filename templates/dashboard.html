@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Group ATS{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" x-data="dash()" x-init="init()">
+
+  <div class="flex items-end justify-between flex-wrap gap-3 mb-6">
+    <div>
+      <div class="text-xs font-bold uppercase tracking-widest text-brand">Recruitment Overview</div>
+      <h1 class="display text-3xl text-ink mt-1">Hiring Dashboard</h1>
+    </div>
+    <div class="flex items-center gap-2" x-show="isAdmin">
+      <label class="text-xs font-semibold text-steel-500">Company</label>
+      <select x-model="company" @change="load()" class="rounded-lg border-steel-300 text-sm focus:border-brand focus:ring-brand">
+        <option value="">All companies</option>
+        <template x-for="c in companies" :key="c.code"><option :value="c.code" x-text="c.name"></option></template>
+      </select>
+    </div>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <template x-for="card in [
+        {label:'Total Applicants', val:d.total, accent:'text-ink'},
+        {label:'In Pipeline', val:d.active, accent:'text-brand'},
+        {label:'Joined', val:d.joined, accent:'text-emerald-600'},
+        {label:'Closed / Lost', val:d.lost, accent:'text-steel-400'}]" :key="card.label">
+      <div class="bg-white rounded-xl border border-steel-200 shadow-sm p-5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-steel-500" x-text="card.label"></div>
+        <div class="display text-4xl mt-2" :class="card.accent" x-text="card.val ?? 0"></div>
+      </div>
+    </template>
+  </div>
+
+  <!-- Funnel -->
+  <div class="bg-white rounded-xl border border-steel-200 shadow-sm p-5 mb-6">
+    <h3 class="display font-bold text-ink mb-4">Pipeline Funnel</h3>
+    <div class="space-y-2.5">
+      <template x-for="f in (d.funnel||[])" :key="f.key">
+        <div class="flex items-center gap-3">
+          <div class="w-44 text-sm font-medium text-steel-700 shrink-0" x-text="f.label"></div>
+          <div class="flex-1 h-7 bg-steel-100 rounded-lg overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-brand to-brand-dark rounded-lg flex items-center justify-end pr-2"
+                 :style="`width:${pct(f.count)}%; min-width:${f.count>0?'2rem':'0'}`">
+              <span class="text-[11px] font-bold text-white" x-text="f.count||''"></span>
+            </div>
+          </div>
+          <div class="w-10 text-right text-sm font-bold mono text-steel-700" x-text="f.count"></div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white rounded-xl border border-steel-200 shadow-sm p-5">
+      <h3 class="display font-bold text-ink mb-3">By Source</h3>
+      <canvas id="srcChart" height="200"></canvas>
+    </div>
+    <div class="bg-white rounded-xl border border-steel-200 shadow-sm p-5">
+      <h3 class="display font-bold text-ink mb-3">By Company</h3>
+      <canvas id="compChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+{% block scripts %}
+<script>
+function dash(){
+  return {
+    d:{}, company:'', isAdmin:false, companies:[], srcChart:null, compChart:null, maxFunnel:1,
+    async init(){
+      const me = await api('/api/me');
+      this.isAdmin = me.role==='super_admin';
+      this.companies = me.companies;
+      await this.load();
+    },
+    pct(n){ return this.maxFunnel ? Math.round((n/this.maxFunnel)*100) : 0; },
+    async load(){
+      this.d = await api('/api/dashboard'+(this.company?`?company=${this.company}`:''));
+      this.maxFunnel = Math.max(1, ...(this.d.funnel||[]).map(f=>f.count));
+      this.$nextTick(()=>{ this.drawSrc(); this.drawComp(); });
+    },
+    drawSrc(){
+      const ctx=document.getElementById('srcChart'); if(!ctx)return;
+      if(this.srcChart)this.srcChart.destroy();
+      const e=Object.entries(this.d.by_source||{});
+      this.srcChart=new Chart(ctx,{type:'doughnut',data:{labels:e.map(x=>x[0]),
+        datasets:[{data:e.map(x=>x[1]),backgroundColor:['#1273b8','#0f5a91','#64748b','#94a6b8','#3d5a73','#c3cfdb','#0f2740']}]},
+        options:{plugins:{legend:{position:'right',labels:{font:{size:11}}}}}});
+    },
+    drawComp(){
+      const ctx=document.getElementById('compChart'); if(!ctx)return;
+      if(this.compChart)this.compChart.destroy();
+      const e=Object.entries(this.d.by_company||{});
+      this.compChart=new Chart(ctx,{type:'bar',data:{labels:e.map(x=>x[0]),
+        datasets:[{data:e.map(x=>x[1]),backgroundColor:'#1273b8',borderRadius:6}]},
+        options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+    },
+  };
+}
+</script>
+{% endblock %}
+{% endblock %}

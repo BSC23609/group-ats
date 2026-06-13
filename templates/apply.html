@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apply — {{ company.name }}</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>[x-cloak]{display:none}body{font-family:'Inter',sans-serif}.display{font-weight:800;letter-spacing:-.02em}</style>
+</head>
+<body class="bg-slate-100 min-h-screen py-8 px-4" style="--brand: {{ company.color }}">
+<div class="max-w-2xl mx-auto" x-data="applyForm()">
+
+  <div x-show="!done" x-cloak>
+    <div class="bg-white rounded-2xl shadow-xl overflow-hidden">
+      <div class="p-6 text-white" style="background: {{ company.color }}">
+        <img src="/static/img/{{ company.logo }}" class="h-10 bg-white rounded p-1 mb-3" onerror="this.style.display='none'">
+        <h1 class="display text-2xl">Job Application</h1>
+        <p class="text-white/85 text-sm mt-1">{{ company.name }}</p>
+      </div>
+      <div class="p-6">
+        <div class="mb-5">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1.5">How did you hear about us?</label>
+          <select x-model="source" class="w-full rounded-lg border-slate-300 text-sm focus:ring-2" style="--tw-ring-color:{{ company.color }}">
+            {% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+
+        {% set ns = namespace(grp='') %}
+        {% for f in form_fields %}
+          {% if f.group and f.group != ns.grp %}
+            {% set ns.grp = f.group %}
+            <div class="text-xs font-bold uppercase tracking-widest mt-6 mb-3" style="color:{{ company.color }}">{{ f.group }}</div>
+          {% endif %}
+          <div class="mb-4">
+            <label class="text-sm font-medium text-slate-700 block mb-1.5">{{ f.label }}{% if f.required %} <span class="text-red-500">*</span>{% endif %}</label>
+            {% if f.type == 'textarea' %}
+            <textarea x-model="fd['{{ f.key }}']" rows="3" class="w-full rounded-lg border-slate-300 text-sm focus:ring-2" style="--tw-ring-color:{{ company.color }}"></textarea>
+            {% else %}
+            <input type="{{ f.type }}" x-model="fd['{{ f.key }}']" class="w-full rounded-lg border-slate-300 text-sm focus:ring-2" style="--tw-ring-color:{{ company.color }}">
+            {% endif %}
+          </div>
+        {% endfor %}
+
+        <button @click="submit()" :disabled="busy"
+                class="w-full mt-4 text-white font-semibold py-3 rounded-lg shadow disabled:opacity-50" style="background:{{ company.color }}">
+          <span x-show="!busy">Submit application</span><span x-show="busy">Submitting…</span>
+        </button>
+        <p class="text-[11px] text-slate-400 text-center mt-3">Your details are stored securely for recruitment purposes.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- success -->
+  <div x-show="done" x-cloak class="bg-white rounded-2xl shadow-xl p-10 text-center">
+    <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-3xl">✓</div>
+    <h2 class="display text-2xl mt-4 text-slate-800">Application received!</h2>
+    <p class="text-slate-500 text-sm mt-2">Thank you for applying to {{ company.name }}. Our HR team will review your profile and reach out if there's a fit.</p>
+    <p class="text-xs text-slate-400 mt-4 font-mono">Ref: APP-<span x-text="String(refId).padStart(5,'0')"></span></p>
+  </div>
+</div>
+
+<script>
+function applyForm(){
+  const required = {{ form_fields | selectattr('required') | map(attribute='key') | list | tojson }};
+  return {
+    fd:{}, source:'Google Forms', busy:false, done:false, refId:0,
+    async submit(){
+      for(const k of required){ if(!String(this.fd[k]||'').trim()){ alert('Please fill all required fields.'); return; } }
+      this.busy=true;
+      try{
+        const res=await fetch('/api/apply/{{ company.code }}',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({source:this.source, form_data:this.fd})});
+        const d=await res.json(); if(!res.ok)throw new Error(d.detail||'Failed');
+        this.refId=d.id; this.done=true; window.scrollTo(0,0);
+      }catch(e){ alert(e.message); } finally{ this.busy=false; }
+    },
+  };
+}
+</script>
+</body>
+</html>
